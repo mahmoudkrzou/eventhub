@@ -1,8 +1,56 @@
 import mongoose from 'mongoose';
 import Event from '../models/Event.js';
 import Venue from '../models/Venue.js';
+import User from '../models/User.js';
 
 
+const createEvent = async (request, response) => {
+  const {
+    title,
+    description,
+    startsAt,
+    price,
+    venue,
+    organizer,
+    categories,
+  } = request.body;
+
+  const [venueExists, organizerExists] = await Promise.all([
+    Venue.exists({ _id: venue }),
+    User.exists({ _id: organizer }),
+  ]);
+
+  if (!venueExists) {
+    const error = new Error('Venue not found');
+    error.statusCode = 404;
+    throw error;
+  }
+
+  if (!organizerExists) {
+    const error = new Error('Organizer not found');
+    error.statusCode = 404;
+    throw error;
+  }
+
+  const event = await Event.create({
+    title,
+    description,
+    startsAt,
+    price,
+    venue,
+    organizer,
+    categories,
+  });
+
+  const populatedEvent = await Event.findById(event._id)
+    .select('-__v')
+    .populate('venue', 'name city address capacity')
+    .populate('organizer', 'name email');
+
+  response.status(201).json({
+    data: populatedEvent,
+  });
+};
 
 const getEvents = async (request, response) => {
 
@@ -105,4 +153,4 @@ const getEventById = async (request, response) => {
   });
 };
 
-export { getEventById, getEvents };
+export { createEvent, getEventById, getEvents };
