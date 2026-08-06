@@ -6,6 +6,7 @@ import {
 } from './middleware/errorMiddleware.js';
 import userRoutes from './routes/userRoutes.js';
 import venueRoutes from './routes/venueRoutes.js';
+import eventRoutes from './routes/eventRoutes.js';
 
 const app = express();
 
@@ -23,6 +24,7 @@ app.get('/api/health', (request, response) => {
 
 app.use('/api/users', userRoutes);
 app.use('/api/venues', venueRoutes);
+app.use('/api/events', eventRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
