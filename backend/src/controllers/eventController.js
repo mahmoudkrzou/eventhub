@@ -2,6 +2,45 @@ import mongoose from 'mongoose';
 import Event from '../models/Event.js';
 import Venue from '../models/Venue.js';
 import User from '../models/User.js';
+import Registration from '../models/Registration.js';
+
+
+
+
+
+
+
+const deleteEvent = async (request, response) => {
+  const { id } = request.params;
+
+  if (!mongoose.isValidObjectId(id)) {
+    const error = new Error('Invalid event ID');
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const event = await Event.findById(id);
+
+  if (!event) {
+    const error = new Error('Event not found');
+    error.statusCode = 404;
+    throw error;
+  }
+
+  const registrationResult = await Registration.deleteMany({
+    event: id,
+  });
+
+  await event.deleteOne();
+
+  response.status(200).json({
+    message: 'Event deleted successfully',
+    deletedRegistrations: registrationResult.deletedCount,
+  });
+};
+
+
+
 
 
 
@@ -235,4 +274,4 @@ const getEventById = async (request, response) => {
 
 
 
-export { updateEvent, createEvent, getEvents, getEventById };
+export { deleteEvent, updateEvent, createEvent, getEvents, getEventById };
