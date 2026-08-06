@@ -2,7 +2,7 @@ import express from 'express';
 import { deleteEvent, updateEvent, createEvent, getEvents, getEventById } from '../controllers/eventController.js';
 import { validateBody } from '../middleware/validateRequest.js';
 import { createEventSchema } from '../validation/eventValidation.js';
-import { registerForEvent } from '../controllers/registrationController.js';
+import { getEventAttendees, registerForEvent } from '../controllers/registrationController.js';
 import { createRegistrationSchema } from '../validation/registrationValidation.js';
 
 const router = express.Router();
@@ -24,6 +24,9 @@ router.post(
   validateBody(createRegistrationSchema),
   registerForEvent,
 );
+
+
+router.get('/:id/attendees', getEventAttendees);
 
 
 router.get('/:id', getEventById);

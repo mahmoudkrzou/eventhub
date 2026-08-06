@@ -3,6 +3,46 @@ import Event from '../models/Event.js';
 import Registration from '../models/Registration.js';
 import User from '../models/User.js';
 
+
+
+
+
+const getEventAttendees = async (request, response) => {
+  const { id: eventId } = request.params;
+
+  if (!mongoose.isValidObjectId(eventId)) {
+    const error = new Error('Invalid event ID');
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const eventExists = await Event.exists({
+    _id: eventId,
+  });
+
+  if (!eventExists) {
+    const error = new Error('Event not found');
+    error.statusCode = 404;
+    throw error;
+  }
+
+  const registrations = await Registration.find({
+    event: eventId,
+  })
+    .select('user ticketCount createdAt')
+    .populate('user', 'name email')
+    .sort({ createdAt: 1 });
+
+  response.status(200).json({
+    data: registrations,
+  });
+};
+
+
+
+
+
+
 const registerForEvent = async (request, response) => {
   const { id: eventId } = request.params;
   const {
@@ -117,4 +157,8 @@ const registerForEvent = async (request, response) => {
   });
 };
 
-export { registerForEvent };
+
+
+
+
+export { getEventAttendees, registerForEvent };
