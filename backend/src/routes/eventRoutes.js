@@ -1,11 +1,15 @@
 import express from 'express';
-import { createEvent, getEventById, getEvents } from '../controllers/eventController.js';
+import { updateEvent, createEvent, getEvents, getEventById } from '../controllers/eventController.js';
 import { validateBody } from '../middleware/validateRequest.js';
 import { createEventSchema } from '../validation/eventValidation.js';
 
 const router = express.Router();
 
+
+
 router.get('/', getEvents);
+
+
 
 router.post(
   '/',
@@ -13,6 +17,19 @@ router.post(
   createEvent,
 );
 
+
+
 router.get('/:id', getEventById);
+
+
+
+router.put(
+  '/:id',
+  validateBody(createEventSchema),
+  updateEvent,
+);
+
+
+
 
 export default router;

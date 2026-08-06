@@ -4,6 +4,72 @@ import Venue from '../models/Venue.js';
 import User from '../models/User.js';
 
 
+
+
+
+const updateEvent = async (request, response) => {
+  const { id } = request.params;
+
+  if (!mongoose.isValidObjectId(id)) {
+    const error = new Error('Invalid event ID');
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const eventExists = await Event.exists({
+    _id: id,
+  });
+
+  if (!eventExists) {
+    const error = new Error('Event not found');
+    error.statusCode = 404;
+    throw error;
+  }
+
+  const {
+    venue,
+    organizer,
+  } = request.body;
+
+  const [venueExists, organizerExists] = await Promise.all([
+    Venue.exists({ _id: venue }),
+    User.exists({ _id: organizer }),
+  ]);
+
+  if (!venueExists) {
+    const error = new Error('Venue not found');
+    error.statusCode = 404;
+    throw error;
+  }
+
+  if (!organizerExists) {
+    const error = new Error('Organizer not found');
+    error.statusCode = 404;
+    throw error;
+  }
+
+  const updatedEvent = await Event.findByIdAndUpdate(
+    id,
+    request.body,
+    {
+      new: true,
+      runValidators: true,
+    },
+  )
+    .select('-__v')
+    .populate('venue', 'name city address capacity')
+    .populate('organizer', 'name email');
+
+  response.status(200).json({
+    data: updatedEvent,
+  });
+};
+
+
+
+
+
+
 const createEvent = async (request, response) => {
   const {
     title,
@@ -51,6 +117,12 @@ const createEvent = async (request, response) => {
     data: populatedEvent,
   });
 };
+
+
+
+
+
+
 
 const getEvents = async (request, response) => {
 
@@ -128,6 +200,12 @@ const getEvents = async (request, response) => {
 
 
 
+
+
+
+
+
+
 const getEventById = async (request, response) => {
   const { id } = request.params;
 
@@ -153,4 +231,8 @@ const getEventById = async (request, response) => {
   });
 };
 
-export { createEvent, getEventById, getEvents };
+
+
+
+
+export { updateEvent, createEvent, getEvents, getEventById };
