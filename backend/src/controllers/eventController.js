@@ -1,5 +1,84 @@
 import mongoose from 'mongoose';
 import Event from '../models/Event.js';
+import Venue from '../models/Venue.js';
+
+
+
+const getEvents = async (request, response) => {
+
+  const {
+    q,
+    city,
+    category,
+    page: pageQuery = '1',
+    size: sizeQuery = '10',
+  } = request.query;
+
+  const page = Number(pageQuery);
+  const size = Number(sizeQuery);
+
+  if (!Number.isInteger(page) || page < 1) {
+    const error = new Error('Page must be a positive integer');
+    error.statusCode = 400;
+    throw error;
+  }
+
+  if (!Number.isInteger(size) || size < 1 || size > 50) {
+    const error = new Error(
+      'Size must be an integer between 1 and 50',
+    );
+    error.statusCode = 400;
+    throw error;
+  }
+
+  const eventFilter = {};
+
+  if (q?.trim()) {
+    eventFilter.$text = {
+      $search: q.trim(),
+    };
+  }
+
+  if (category?.trim()) {
+    eventFilter.categories = category.trim().toLowerCase();
+  }
+
+  if (city?.trim()) {
+    const venueIds = await Venue.find({
+      city: city.trim(),
+    }).distinct('_id');
+
+    eventFilter.venue = {
+      $in: venueIds,
+    };
+  }
+
+  const skip = (page - 1) * size;
+
+  const [events, total] = await Promise.all([
+    Event.find(eventFilter)
+      .select('-__v')
+      .populate('venue', 'name city address capacity')
+      .populate('organizer', 'name email')
+      .sort({ startsAt: 1 })
+      .skip(skip)
+      .limit(size),
+    Event.countDocuments(eventFilter),
+  ]);
+
+  response.status(200).json({
+    data: events,
+    pagination: {
+      page,
+      size,
+      total,
+      totalPages: Math.ceil(total / size),
+    },
+  });
+};
+
+
+
 
 const getEventById = async (request, response) => {
   const { id } = request.params;
@@ -26,4 +105,4 @@ const getEventById = async (request, response) => {
   });
 };
 
-export { getEventById };
+export { getEventById, getEvents };
