@@ -20,19 +20,3 @@ const userSchema = new mongoose.Schema({
 const User = mongoose.model('User', userSchema);
 
 export default User;
-
-
-// For name:
-
-// type: String: only string values are accepted.
-// required: rejects a missing or empty name.
-// trim: removes surrounding spaces.
-// maxlength: prevents unreasonable values.
-
-// For email:
-
-// lowercase: stores USER@EXAMPLE.COM as user@example.com.
-// unique: creates a unique MongoDB index for email.
-// match: applies basic email-format validation.
-
-// unique: true is an index instruction, not a normal Mongoose validator. MongoDB ultimately enforces email uniqueness.

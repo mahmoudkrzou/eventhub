@@ -18,9 +18,3 @@ const startServer = async () => {
 };
 
 startServer();
-
-
-// dotenv/config loads values from .env into process.env.
-// process.env.PORT lets the environment choose the port.
-// 3000 is a safe development fallback.
-// app.listen() starts the HTTP server.

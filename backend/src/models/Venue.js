@@ -33,25 +33,3 @@ const venueSchema = new mongoose.Schema({
 const Venue = mongoose.model('Venue', venueSchema);
 
 export default Venue;
-
-
-
-
-// Why validate capacity?
-
-// A capacity must be:
-
-// Present
-// Numeric
-// At least 1
-// A whole number
-
-// Without Number.isInteger, Mongoose would accept something like:
-
-// 25.5 attendees
-
-// That does not make sense for ticket capacity.
-
-// The brief says an event has no capacity of its own. Its maximum attendance comes from:
-
-// Event → Venue reference → Venue capacity
