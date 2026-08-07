@@ -1,9 +1,6 @@
 import cors from 'cors';
 import express from 'express';
-import {
-  errorHandler,
-  notFoundHandler,
-} from './middleware/errorMiddleware.js';
+import { errorHandler, notFoundHandler, } from './middleware/errorMiddleware.js';
 import userRoutes from './routes/userRoutes.js';
 import venueRoutes from './routes/venueRoutes.js';
 import eventRoutes from './routes/eventRoutes.js';

@@ -1,12 +1,6 @@
 import 'dotenv/config';
 import assert from 'node:assert/strict';
-import {
-  after,
-  before,
-  beforeEach,
-  describe,
-  it,
-} from 'node:test';
+import { after, before, beforeEach, describe, it } from 'node:test';
 import mongoose from 'mongoose';
 import request from 'supertest';
 import app from '../src/app.js';

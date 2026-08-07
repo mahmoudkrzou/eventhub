@@ -9,7 +9,7 @@
     "test": "node --test"
   },
   "keywords": [],
-  "author": "",
+  "author": "Mahmoud Karzou",
   "license": "ISC",
   "description": "REST API for the EventHub application",
   "type": "module",
