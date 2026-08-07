@@ -1,0 +1,13 @@
+services:
+  mongodb:
+    image: mongo:8.3
+    container_name: eventhub-mongodb
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - eventhub-mongodb-data:/data/db
+
+volumes:
+  eventhub-mongodb-data:
+    name: eventhub-mongodb-data
