@@ -1,11 +1,20 @@
-<script setup></script>
+<script setup>
+import { RouterLink, RouterView } from 'vue-router'
+</script>
 
 <template>
-  <h1>You did it!</h1>
-  <p>
-    Visit <a href="https://vuejs.org/" target="_blank" rel="noopener">vuejs.org</a> to read the
-    documentation
-  </p>
-</template>
+  <div class="app-shell">
+    <header class="app-header">
+      <RouterLink class="brand" :to="{ name: 'events' }"> EventHub </RouterLink>
 
-<style scoped></style>
+      <nav aria-label="Main navigation">
+        <RouterLink :to="{ name: 'events' }">Events</RouterLink>
+        <RouterLink :to="{ name: 'create-event' }"> Create event </RouterLink>
+      </nav>
+    </header>
+
+    <main class="page-container">
+      <RouterView />
+    </main>
+  </div>
+</template>
