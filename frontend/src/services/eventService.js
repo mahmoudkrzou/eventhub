@@ -44,3 +44,15 @@ export async function registerForEvent(eventId, registration) {
 
   return response.data
 }
+
+export async function createEvent(eventData) {
+  const response = await apiRequest('/events', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(eventData),
+  })
+
+  return response.data
+}
