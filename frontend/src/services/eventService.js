@@ -20,3 +20,27 @@ export async function getEvents({ query = '', city = '', category = '', page = 1
 
   return apiRequest(`/events?${searchParams.toString()}`)
 }
+
+export async function getEvent(eventId) {
+  const response = await apiRequest(`/events/${eventId}`)
+
+  return response.data
+}
+
+export async function getEventAttendees(eventId) {
+  const response = await apiRequest(`/events/${eventId}/attendees`)
+
+  return response.data
+}
+
+export async function registerForEvent(eventId, registration) {
+  const response = await apiRequest(`/events/${eventId}/register`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(registration),
+  })
+
+  return response.data
+}
