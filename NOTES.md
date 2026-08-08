@@ -12,13 +12,11 @@ features:
 5. Build the three required Vue pages.
 6. Document a reproducible local setup.
 
-I completed the required application first and preserved it with a Git tag
-before implementing JWT authentication as an optional extension. This kept the
-stable required scope recoverable while authentication was developed and
-tested independently.
-
-Elasticsearch remains separate from the current search implementation and will
-be evaluated as another isolated optional extension.
+I completed the required application first and preserved it with the
+`core-complete` Git tag. JWT authentication was then implemented and preserved
+with the `jwt-complete` tag before Elasticsearch work began. Developing the
+optional features on separate branches kept each stable milestone recoverable
+and made the additional scope easier to review and test.
 
 ## Relationship Modeling
 
@@ -42,16 +40,47 @@ than once. A separate index on `event` supports attendee and capacity queries.
 
 ## Search
 
-The Event collection has a MongoDB text index covering `title` and
-`description`. The event-list endpoint uses this index when the `q` parameter is
-provided.
+MongoDB is the source of truth for event data. Elasticsearch is a derived
+search index used when the event-list endpoint receives a non-empty `q`
+parameter.
 
-MongoDB text search satisfies the required functionality without introducing
-the operational complexity of synchronizing event data with Elasticsearch.
+The Elasticsearch index uses an explicit strict mapping:
 
-City filtering first identifies matching venues and then filters events using
-their venue references. Category filtering uses the normalized category values
-stored on each event.
+- `title` and `description` are full-text fields.
+- `city` is a normalized keyword.
+- `categories` are keywords.
+- `startsAt` is a date.
+
+Search uses a `multi_match` query across the title and description, with the
+title receiving a higher relevance weight. City and category are applied as
+exact normalized filters. Elasticsearch performs pagination and returns ranked
+MongoDB event IDs.
+
+The API then retrieves those events from MongoDB, populates the venue and
+organizer references, and reconstructs the result array in Elasticsearch
+ranking order. This prevents the search index from becoming the authoritative
+store and ensures API responses use current MongoDB data.
+
+Events are synchronized to Elasticsearch after successful MongoDB creation and
+updates. Event deletion removes the corresponding Elasticsearch document.
+Seeding rebuilds the complete index, and `npm run search:reindex` provides a
+manual repair mechanism.
+
+MongoDB and Elasticsearch updates are not an atomic transaction. If
+Elasticsearch synchronization fails, the MongoDB operation remains successful
+and the backend logs a warning. A later full reindex repairs the derived search
+index.
+
+If Elasticsearch is disabled, unavailable, or inconsistent with MongoDB, the
+event-list endpoint automatically falls back to the MongoDB text index covering
+`title` and `description`. This keeps search available during Elasticsearch
+outages. Requests without `q` use MongoDB directly for date-ordered listing,
+city filtering, category filtering, and pagination.
+
+The local Elasticsearch container is configured as a single development node
+with security disabled, bound to localhost, a fixed heap, and a memory limit.
+A production deployment would require authentication, TLS, persistent
+monitoring, backups, and appropriately sized multi-node infrastructure.
 
 ## Validation and Error Handling
 
@@ -162,9 +191,19 @@ Backend integration tests cover:
 - Missing and invalid access tokens.
 - Organizer ownership authorization.
 - Assigning event ownership from the verified JWT.
+- MongoDB text-search fallback while Elasticsearch is disabled.
 
 Tests use a dedicated `eventhub_test` database and clear their own data. They do
 not modify the development database.
+
+The automated test command explicitly disables Elasticsearch. This keeps the
+integration suite deterministic and verifies that the API remains functional
+without the optional search service.
+
+Elasticsearch was tested manually for relevance search, combined city and
+category filters, pagination totals, index rebuilding, and automatic fallback
+during an outage. Event creation, updates, and deletion were also verified
+against the live Elasticsearch document and index count.
 
 The frontend is checked with ESLint, Oxlint, and a production Vite build.
 Frontend behavior was also manually tested for searching, combined filters,
@@ -183,5 +222,8 @@ Given more time, I would add:
 - Frontend component and end-to-end tests.
 - Edit and delete controls in the frontend.
 - URL-synchronized search and pagination state.
+- An outbox or change-stream synchronization worker to make Elasticsearch
+  updates durable and retryable.
+- Automated Elasticsearch integration tests using an isolated test index or
+  disposable container.
 - Production deployment configuration, structured logging, and monitoring.
-- Elasticsearch if the search requirements grow beyond MongoDB text search.

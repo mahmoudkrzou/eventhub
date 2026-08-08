@@ -15,6 +15,8 @@ available tickets, and create new events.
 - Express
 - MongoDB
 - Mongoose
+- Elasticsearch
+- Official Elasticsearch JavaScript client
 - Zod
 - JSON Web Tokens
 - bcryptjs
@@ -32,14 +34,17 @@ available tickets, and create new events.
 
 ### Development environment
 
-- Docker Compose for MongoDB
+- Docker Compose for MongoDB and Elasticsearch
 - Node.js 24, specified by `.nvmrc`
 
 ## Implemented Features
 
 - Seeded users, venues, events, and registrations
 - Event list with pagination
-- Text search across event titles and descriptions
+- Elasticsearch relevance search across event titles and descriptions
+- Automatic MongoDB text-search fallback when Elasticsearch is unavailable
+- Elasticsearch synchronization for event creation, updates, and deletion
+- Repeatable Elasticsearch index rebuilding
 - City and category filters
 - Populated event, venue, and organizer details
 - Event creation and validation
@@ -57,8 +62,10 @@ available tickets, and create new events.
 - Consistent JSON API errors
 - Backend integration tests
 
-JWT authentication was implemented as an optional extension. Elasticsearch is
-not currently implemented; MongoDB text search is used for event search.
+JWT authentication and Elasticsearch search were implemented as optional
+extensions. MongoDB remains the source of truth, while Elasticsearch provides
+relevance-ranked event search. The API automatically falls back to MongoDB text
+search if Elasticsearch is disabled or unavailable.
 
 ## Prerequisites
 
@@ -82,6 +89,16 @@ Confirm the Node.js version:
 node --version
 ```
 
+Elasticsearch requires a higher virtual-memory map limit on Linux. Apply it
+before starting the Docker services:
+
+```bash
+sudo sysctl -w vm.max_map_count=1048576
+```
+
+This setting lasts until the next reboot. For a persistent Linux configuration,
+follow the Elasticsearch operating-system setup guidance for your environment.
+
 ## Installation
 
 Clone the public repository and enter it:
@@ -91,17 +108,20 @@ git clone https://github.com/mahmoudkrzou/eventhub.git
 cd eventhub
 ```
 
-Start MongoDB:
+Start MongoDB and Elasticsearch:
 
 ```bash
 docker compose up --detach
 ```
 
-Confirm that MongoDB is running:
+Confirm that both services are running:
 
 ```bash
 docker compose ps
 ```
+
+Wait until `eventhub-elasticsearch` reports `healthy`. The first startup may
+take longer while Docker downloads the Elasticsearch image.
 
 Create the backend environment file:
 
@@ -118,6 +138,11 @@ openssl rand -hex 32
 Copy the generated value into `backend/.env` as `JWT_SECRET`. Do not use the
 placeholder secret outside local development.
 
+The backend environment example also enables Elasticsearch at
+`http://127.0.0.1:9200` and configures the `eventhub-events` index. Set
+`ELASTICSEARCH_ENABLED=false` if Elasticsearch should not be used; event search
+will then use MongoDB text search.
+
 Install the backend dependencies:
 
 ```bash
@@ -125,10 +150,17 @@ cd backend
 npm ci
 ```
 
-Seed the database:
+Seed MongoDB and rebuild the Elasticsearch event index:
 
 ```bash
 npm run seed
+```
+
+The seed command creates the demonstration data and indexes the seeded events.
+To rebuild only the Elasticsearch index later, run:
+
+```bash
+npm run search:reindex
 ```
 
 Start the backend development server:
@@ -238,7 +270,10 @@ npm test
 ```
 
 The tests use the separate `eventhub_test` database and do not modify the
-development database.
+development database. Elasticsearch is disabled during automated tests so the
+MongoDB fallback is deterministic and independently verified. Live
+Elasticsearch search and create/update/delete synchronization were also tested
+manually.
 
 Run the frontend checks:
 
@@ -260,6 +295,7 @@ eventhub/
 │   │   ├── models/
 │   │   ├── routes/
 │   │   ├── scripts/
+│   │   ├── services/
 │   │   └── validation/
 │   └── test/
 ├── frontend/
@@ -278,13 +314,13 @@ eventhub/
 
 Stop the backend and frontend development servers with `Ctrl+C`.
 
-Stop MongoDB while preserving its data:
+Stop MongoDB and Elasticsearch while preserving their data:
 
 ```bash
 docker compose stop
 ```
 
-Start it again later:
+Start both services again later:
 
 ```bash
 docker compose up --detach
