@@ -82,11 +82,9 @@ node --version
 Clone the public repository and enter it:
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/mahmoudkrzou/eventhub.git
 cd eventhub
 ```
-
-Replace `<repository-url>` with the URL of this repository.
 
 Start MongoDB:
 
