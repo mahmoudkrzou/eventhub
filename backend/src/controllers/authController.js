@@ -35,4 +35,12 @@ const login = async (request, response) => {
   });
 };
 
-export { login };
+const getCurrentUser = async (request, response) => {
+  response.status(200).json({
+    data: {
+      user: request.auth.user,
+    },
+  });
+};
+
+export { getCurrentUser, login };

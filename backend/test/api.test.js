@@ -141,6 +141,34 @@ describe('General API behavior', () => {
 });
 
 describe('Authentication', () => {
+
+  it('returns the authenticated user', async () => {
+    const { users } = await createFixture();
+
+    const response = await request(app)
+      .get('/api/auth/me')
+      .set(
+        'Authorization',
+        getAuthorizationHeader(users[0]),
+      )
+      .expect(200);
+
+    assert.equal(
+      response.body.data.user._id,
+      users[0]._id.toString(),
+    );
+
+    assert.equal(
+      response.body.data.user.email,
+      users[0].email,
+    );
+
+    assert.equal(
+      response.body.data.user.passwordHash,
+      undefined,
+    );
+  });
+
   it('logs in with valid credentials', async () => {
     const { password, users } = await createFixture();
 
