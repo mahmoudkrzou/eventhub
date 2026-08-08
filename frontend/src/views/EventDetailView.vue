@@ -5,6 +5,7 @@ import { getEvent, getEventAttendees, registerForEvent } from '../services/event
 
 const route = useRoute()
 const currentUser = inject('currentUser')
+const isAuthenticated = inject('isAuthenticated')
 
 const event = ref(null)
 const attendees = ref([])
@@ -66,17 +67,14 @@ async function submitRegistration() {
   registrationSuccess.value = ''
 
   if (!currentUser?.value) {
-    registrationError.value = 'Please select a user before registering.'
+    registrationError.value = 'Please log in before registering.'
     return
   }
 
   registrationLoading.value = true
 
   try {
-    await registerForEvent(event.value._id, {
-      user: currentUser.value._id,
-      ticketCount: ticketCount.value,
-    })
+    await registerForEvent(event.value._id, ticketCount.value)
 
     attendees.value = await getEventAttendees(event.value._id)
     registrationSuccess.value = 'Registration completed successfully.'
@@ -177,53 +175,66 @@ onMounted(() => {
         <aside class="registration-panel">
           <h2>Register</h2>
 
-          <p v-if="currentUser">
-            Registering as <strong>{{ currentUser.name }}</strong>
-          </p>
+          <div v-if="!isAuthenticated" class="login-prompt">
+            <p>Log in to register for this event.</p>
 
-          <p v-else>Select a user from the page header first.</p>
-
-          <p v-if="registrationSuccess" class="feedback success-feedback">
-            {{ registrationSuccess }}
-          </p>
-
-          <p v-else-if="currentUserRegistration" class="existing-registration">
-            This user is already registered for
-            {{ currentUserRegistration.ticketCount }}
-            {{ currentUserRegistration.ticketCount === 1 ? 'ticket' : 'tickets' }}.
-          </p>
-
-          <form v-else @submit.prevent="submitRegistration">
-            <label>
-              <span>Number of tickets</span>
-
-              <input
-                v-model.number="ticketCount"
-                type="number"
-                min="1"
-                :max="remainingCapacity"
-                required
-                :disabled="registrationLoading || remainingCapacity === 0 || !currentUser"
-              />
-            </label>
-
-            <button
-              type="submit"
-              :disabled="registrationLoading || remainingCapacity === 0 || !currentUser"
+            <RouterLink
+              :to="{
+                name: 'login',
+                query: {
+                  redirect: route.fullPath,
+                },
+              }"
             >
-              {{
-                registrationLoading
-                  ? 'Registering…'
-                  : remainingCapacity === 0
-                    ? 'Event is full'
-                    : 'Register'
-              }}
-            </button>
-          </form>
+              Log in
+            </RouterLink>
+          </div>
 
-          <p v-if="registrationError" class="feedback error-feedback">
-            {{ registrationError }}
-          </p>
+          <template v-else>
+            <p>
+              Registering as
+              <strong>{{ currentUser.name }}</strong>
+            </p>
+
+            <p v-if="registrationSuccess" class="feedback success-feedback">
+              {{ registrationSuccess }}
+            </p>
+
+            <p v-else-if="currentUserRegistration" class="existing-registration">
+              This user is already registered for
+              {{ currentUserRegistration.ticketCount }}
+              {{ currentUserRegistration.ticketCount === 1 ? 'ticket' : 'tickets' }}.
+            </p>
+
+            <form v-else @submit.prevent="submitRegistration">
+              <label>
+                <span>Number of tickets</span>
+
+                <input
+                  v-model.number="ticketCount"
+                  type="number"
+                  min="1"
+                  :max="remainingCapacity"
+                  required
+                  :disabled="registrationLoading || remainingCapacity === 0"
+                />
+              </label>
+
+              <button type="submit" :disabled="registrationLoading || remainingCapacity === 0">
+                {{
+                  registrationLoading
+                    ? 'Registering…'
+                    : remainingCapacity === 0
+                      ? 'Event is full'
+                      : 'Register'
+                }}
+              </button>
+            </form>
+
+            <p v-if="registrationError" class="feedback error-feedback">
+              {{ registrationError }}
+            </p>
+          </template>
         </aside>
       </article>
 
@@ -424,6 +435,27 @@ onMounted(() => {
 .attendee div span {
   color: #64748b;
   font-size: 0.875rem;
+}
+
+.login-prompt {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.login-prompt p {
+  margin: 0;
+  color: #475569;
+}
+
+.login-prompt a {
+  display: inline-block;
+  justify-self: start;
+  padding: 0.65rem 1rem;
+  border-radius: 0.45rem;
+  background: #2563eb;
+  color: white;
+  font-weight: 700;
+  text-decoration: none;
 }
 
 @media (max-width: 750px) {

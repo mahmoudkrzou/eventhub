@@ -33,13 +33,15 @@ export async function getEventAttendees(eventId) {
   return response.data
 }
 
-export async function registerForEvent(eventId, registration) {
+export async function registerForEvent(eventId, ticketCount) {
   const response = await apiRequest(`/events/${eventId}/register`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify(registration),
+    body: JSON.stringify({
+      ticketCount,
+    }),
   })
 
   return response.data

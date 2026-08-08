@@ -1,14 +1,12 @@
 <script setup>
-import { inject, onMounted, reactive, ref, watch } from 'vue'
+import { inject, onMounted, reactive, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { createEvent } from '../services/eventService'
-import { getUsers } from '../services/userService'
 import { getVenues } from '../services/venueService'
 
 const router = useRouter()
 const currentUser = inject('currentUser')
 
-const users = ref([])
 const venues = ref([])
 const loadingOptions = ref(true)
 const submitting = ref(false)
@@ -21,27 +19,12 @@ const form = reactive({
   startsAt: '',
   price: 0,
   venue: '',
-  organizer: '',
   categories: '',
 })
 
-watch(
-  () => currentUser?.value?._id,
-  (userId) => {
-    if (userId && !form.organizer) {
-      form.organizer = userId
-    }
-  },
-)
-
 onMounted(async () => {
   try {
-    const [usersData, venuesData] = await Promise.all([getUsers(), getVenues()])
-
-    users.value = usersData
-    venues.value = venuesData
-
-    form.organizer = currentUser?.value?._id || users.value[0]?._id || ''
+    venues.value = await getVenues()
     form.venue = venues.value[0]?._id || ''
   } catch (error) {
     formError.value = `Could not load form options: ${error.message}`
@@ -79,7 +62,6 @@ async function submitForm() {
       startsAt: new Date(form.startsAt).toISOString(),
       price: Number(form.price),
       venue: form.venue,
-      organizer: form.organizer,
       categories: [...new Set(categories)],
     })
 
@@ -159,16 +141,11 @@ async function submitForm() {
         </select>
       </label>
 
-      <label>
+      <div class="organizer-summary">
         <span>Organizer</span>
-        <select v-model="form.organizer" required>
-          <option value="" disabled>Select an organizer</option>
-
-          <option v-for="user in users" :key="user._id" :value="user._id">
-            {{ user.name }}
-          </option>
-        </select>
-      </label>
+        <strong>{{ currentUser.name }}</strong>
+        <small> The organizer is determined by the authenticated account. </small>
+      </div>
 
       <label class="full-width">
         <span>Categories</span>
@@ -319,6 +296,24 @@ async function submitForm() {
 .form-actions button:disabled {
   cursor: not-allowed;
   opacity: 0.55;
+}
+
+.organizer-summary {
+  display: grid;
+  align-content: start;
+  gap: 0.45rem;
+  padding: 0.7rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 0.45rem;
+  background: #f8fafc;
+}
+
+.organizer-summary span {
+  font-weight: 700;
+}
+
+.organizer-summary small {
+  color: #64748b;
 }
 
 @media (max-width: 650px) {
