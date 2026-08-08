@@ -5,8 +5,8 @@ import Venue from '../models/Venue.js';
 import {
   indexEventForSearch,
   removeEventFromSearch,
+  searchEventIds,
 } from '../services/eventSearchService.js';
-
 
 const synchronizeEventSearch = async (event) => {
   try {
@@ -73,8 +73,10 @@ const updateEvent = async (request, response) => {
     )
     .populate('organizer', 'name email');
 
-  response.status(200).json({
-    data: populatedEvent,
+    await synchronizeEventSearch(populatedEvent);
+
+    response.status(200).json({
+      data: populatedEvent,
   });
 };
 
@@ -155,6 +157,72 @@ const getEvents = async (request, response) => {
 
     error.statusCode = 400;
     throw error;
+  }
+
+  const searchQuery = q?.trim();
+
+  if (searchQuery) {
+    try {
+      const searchResult = await searchEventIds({
+        query: searchQuery,
+        city,
+        category,
+        page,
+        size,
+      });
+
+      if (searchResult) {
+        const unorderedEvents = await Event.find({
+          _id: {
+            $in: searchResult.eventIds,
+          },
+        })
+          .select('-__v')
+          .populate(
+            'venue',
+            'name city address capacity',
+          )
+          .populate('organizer', 'name email');
+
+        const eventsById = new Map(
+          unorderedEvents.map((event) => [
+            event._id.toString(),
+            event,
+          ]),
+        );
+
+        const events = searchResult.eventIds
+          .map((eventId) =>
+            eventsById.get(eventId),
+          )
+          .filter(Boolean);
+
+        if (
+          events.length !==
+          searchResult.eventIds.length
+        ) {
+          throw new Error(
+            'Elasticsearch index is out of sync with MongoDB',
+          );
+        }
+
+        return response.status(200).json({
+          data: events,
+          pagination: {
+            page,
+            size,
+            total: searchResult.total,
+            totalPages: Math.ceil(
+              searchResult.total / size,
+            ),
+          },
+        });
+      }
+    } catch (error) {
+      console.warn(
+        `Elasticsearch search failed; using MongoDB fallback: ${error.message}`,
+      );
+    }
   }
 
   const eventFilter = {};

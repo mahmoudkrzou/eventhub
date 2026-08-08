@@ -144,6 +144,87 @@ const removeEventFromSearch = async (eventId) => {
   return true;
 };
 
+const searchEventIds = async ({
+  query,
+  city,
+  category,
+  page,
+  size,
+}) => {
+  if (!isElasticsearchEnabled()) {
+    return null;
+  }
+
+  await ensureEventSearchIndex();
+
+  const filters = [];
+
+  if (city?.trim()) {
+    filters.push({
+      term: {
+        city: city.trim().toLowerCase(),
+      },
+    });
+  }
+
+  if (category?.trim()) {
+    filters.push({
+      term: {
+        categories: category.trim().toLowerCase(),
+      },
+    });
+  }
+
+  const searchResponse =
+    await elasticsearchClient.search({
+      index: getEventsIndexName(),
+      from: (page - 1) * size,
+      size,
+      track_total_hits: true,
+      _source: false,
+      query: {
+        bool: {
+          must: [
+            {
+              multi_match: {
+                query: query.trim(),
+                fields: [
+                  'title^2',
+                  'description',
+                ],
+              },
+            },
+          ],
+          filter: filters,
+        },
+      },
+      sort: [
+        {
+          _score: {
+            order: 'desc',
+          },
+        },
+        {
+          startsAt: {
+            order: 'asc',
+          },
+        },
+      ],
+    });
+
+  const total =
+    typeof searchResponse.hits.total === 'number'
+      ? searchResponse.hits.total
+      : searchResponse.hits.total.value;
+
+  return {
+    eventIds: searchResponse.hits.hits.map(
+      (hit) => hit._id,
+    ),
+    total,
+  };
+};
+
 const rebuildEventSearchIndex = async () => {
   if (!isElasticsearchEnabled()) {
     console.log(
@@ -216,5 +297,6 @@ export {
   indexEventForSearch,
   rebuildEventSearchIndex,
   removeEventFromSearch,
+  searchEventIds,
   toEventSearchDocument,
 };

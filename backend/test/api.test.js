@@ -138,6 +138,26 @@ describe('General API behavior', () => {
 
     assert.ok(response.body.errors.length > 0);
   });
+
+  it('uses MongoDB text search when Elasticsearch is disabled', async () => {
+    await createFixture();
+
+    const response = await request(app)
+      .get('/api/events')
+      .query({
+        q: 'integration',
+      })
+      .expect(200);
+
+    assert.equal(response.body.pagination.total, 1);
+    assert.equal(response.body.data.length, 1);
+    assert.equal(
+      response.body.data[0].title,
+      'Test Event',
+    );
+  });
+
+
 });
 
 describe('Authentication', () => {
