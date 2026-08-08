@@ -2,6 +2,31 @@ import mongoose from 'mongoose';
 import Event from '../models/Event.js';
 import Registration from '../models/Registration.js';
 import Venue from '../models/Venue.js';
+import {
+  indexEventForSearch,
+  removeEventFromSearch,
+} from '../services/eventSearchService.js';
+
+
+const synchronizeEventSearch = async (event) => {
+  try {
+    await indexEventForSearch(event);
+  } catch (error) {
+    console.warn(
+      `Event ${event._id} saved in MongoDB but could not be indexed: ${error.message}`,
+    );
+  }
+};
+
+const removeSynchronizedEvent = async (eventId) => {
+  try {
+    await removeEventFromSearch(eventId);
+  } catch (error) {
+    console.warn(
+      `Event ${eventId} deleted from MongoDB but could not be removed from Elasticsearch: ${error.message}`,
+    );
+  }
+};
 
 const deleteEvent = async (request, response) => {
   const event = request.event;
@@ -12,6 +37,8 @@ const deleteEvent = async (request, response) => {
     });
 
   await event.deleteOne();
+
+  await removeSynchronizedEvent(event._id);
 
   response.status(200).json({
     message: 'Event deleted successfully',
@@ -88,6 +115,8 @@ const createEvent = async (request, response) => {
       'name city address capacity',
     )
     .populate('organizer', 'name email');
+  
+  await synchronizeEventSearch(populatedEvent);
 
   response.status(201).json({
     data: populatedEvent,

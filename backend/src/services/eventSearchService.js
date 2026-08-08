@@ -1,10 +1,9 @@
-import '../models/Venue.js';
-
 import {
   elasticsearchClient,
   isElasticsearchEnabled,
 } from '../config/elasticsearch.js';
 import Event from '../models/Event.js';
+import '../models/Venue.js';
 
 const getEventsIndexName = () => {
   return (
@@ -52,6 +51,12 @@ const getEventIndexDefinition = () => {
 };
 
 const toEventSearchDocument = (event) => {
+  if (!event.venue?.city) {
+    throw new Error(
+      'Event venue must be populated before indexing',
+    );
+  }
+
   return {
     title: event.title,
     description: event.description,
@@ -84,6 +89,56 @@ const ensureEventSearchIndex = async () => {
 
   if (!indexExists) {
     await createEventSearchIndex();
+  }
+
+  return true;
+};
+
+const indexEventForSearch = async (event) => {
+  if (!isElasticsearchEnabled()) {
+    return false;
+  }
+
+  await ensureEventSearchIndex();
+
+  await elasticsearchClient.index({
+    index: getEventsIndexName(),
+    id: event._id.toString(),
+    document: toEventSearchDocument(event),
+    refresh: 'wait_for',
+  });
+
+  return true;
+};
+
+const removeEventFromSearch = async (eventId) => {
+  if (!isElasticsearchEnabled()) {
+    return false;
+  }
+
+  const index = getEventsIndexName();
+
+  const indexExists =
+    await elasticsearchClient.indices.exists({
+      index,
+    });
+
+  if (!indexExists) {
+    return false;
+  }
+
+  try {
+    await elasticsearchClient.delete({
+      index,
+      id: eventId.toString(),
+      refresh: 'wait_for',
+    });
+  } catch (error) {
+    if (error.meta?.statusCode === 404) {
+      return false;
+    }
+
+    throw error;
   }
 
   return true;
@@ -158,6 +213,8 @@ const rebuildEventSearchIndex = async () => {
 export {
   ensureEventSearchIndex,
   getEventsIndexName,
+  indexEventForSearch,
   rebuildEventSearchIndex,
+  removeEventFromSearch,
   toEventSearchDocument,
 };

@@ -6,6 +6,7 @@ import Registration from '../models/Registration.js';
 import User from '../models/User.js';
 import Venue from '../models/Venue.js';
 import { hashPassword } from '../utils/password.js';
+import { rebuildEventSearchIndex } from '../services/eventSearchService.js';
 
 const daysFromNow = (days, hour) => {
   const date = new Date();
@@ -150,6 +151,12 @@ const seedDatabase = async () => {
         ticketCount: 3,
       },
     ]);
+
+    const searchResult = await rebuildEventSearchIndex();
+
+    console.log(
+      `Indexed ${searchResult.indexedEvents} events for search`,
+    );
 
     console.log('Database seeded successfully');
     console.log(
