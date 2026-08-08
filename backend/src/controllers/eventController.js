@@ -115,7 +115,7 @@ const createEvent = async (request, response) => {
       'name city address capacity',
     )
     .populate('organizer', 'name email');
-  
+
   await synchronizeEventSearch(populatedEvent);
 
   response.status(201).json({
