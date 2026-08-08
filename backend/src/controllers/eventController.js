@@ -1,79 +1,32 @@
 import mongoose from 'mongoose';
 import Event from '../models/Event.js';
-import Venue from '../models/Venue.js';
-import User from '../models/User.js';
 import Registration from '../models/Registration.js';
-
-
-
-
-
-
+import Venue from '../models/Venue.js';
 
 const deleteEvent = async (request, response) => {
-  const { id } = request.params;
+  const event = request.event;
 
-  if (!mongoose.isValidObjectId(id)) {
-    const error = new Error('Invalid event ID');
-    error.statusCode = 400;
-    throw error;
-  }
-
-  const event = await Event.findById(id);
-
-  if (!event) {
-    const error = new Error('Event not found');
-    error.statusCode = 404;
-    throw error;
-  }
-
-  const registrationResult = await Registration.deleteMany({
-    event: id,
-  });
+  const registrationResult =
+    await Registration.deleteMany({
+      event: event._id,
+    });
 
   await event.deleteOne();
 
   response.status(200).json({
     message: 'Event deleted successfully',
-    deletedRegistrations: registrationResult.deletedCount,
+    deletedRegistrations:
+      registrationResult.deletedCount,
   });
 };
 
-
-
-
-
-
-
-
 const updateEvent = async (request, response) => {
-  const { id } = request.params;
+  const event = request.event;
+  const { venue } = request.body;
 
-  if (!mongoose.isValidObjectId(id)) {
-    const error = new Error('Invalid event ID');
-    error.statusCode = 400;
-    throw error;
-  }
-
-  const eventExists = await Event.exists({
-    _id: id,
+  const venueExists = await Venue.exists({
+    _id: venue,
   });
-
-  if (!eventExists) {
-    const error = new Error('Event not found');
-    error.statusCode = 404;
-    throw error;
-  }
-
-  const {
-    venue,
-    organizer,
-  } = request.body;
-
-  const [venueExists, organizerExists] = await Promise.all([
-    Venue.exists({ _id: venue }),
-    User.exists({ _id: organizer }),
-  ]);
 
   if (!venueExists) {
     const error = new Error('Venue not found');
@@ -81,33 +34,22 @@ const updateEvent = async (request, response) => {
     throw error;
   }
 
-  if (!organizerExists) {
-    const error = new Error('Organizer not found');
-    error.statusCode = 404;
-    throw error;
-  }
+  Object.assign(event, request.body);
 
-  const updatedEvent = await Event.findByIdAndUpdate(
-    id,
-    request.body,
-    {
-      new: true,
-      runValidators: true,
-    },
-  )
+  await event.save();
+
+  const populatedEvent = await Event.findById(event._id)
     .select('-__v')
-    .populate('venue', 'name city address capacity')
+    .populate(
+      'venue',
+      'name city address capacity',
+    )
     .populate('organizer', 'name email');
 
   response.status(200).json({
-    data: updatedEvent,
+    data: populatedEvent,
   });
 };
-
-
-
-
-
 
 const createEvent = async (request, response) => {
   const {
@@ -116,23 +58,15 @@ const createEvent = async (request, response) => {
     startsAt,
     price,
     venue,
-    organizer,
     categories,
   } = request.body;
 
-  const [venueExists, organizerExists] = await Promise.all([
-    Venue.exists({ _id: venue }),
-    User.exists({ _id: organizer }),
-  ]);
+  const venueExists = await Venue.exists({
+    _id: venue,
+  });
 
   if (!venueExists) {
     const error = new Error('Venue not found');
-    error.statusCode = 404;
-    throw error;
-  }
-
-  if (!organizerExists) {
-    const error = new Error('Organizer not found');
     error.statusCode = 404;
     throw error;
   }
@@ -143,13 +77,16 @@ const createEvent = async (request, response) => {
     startsAt,
     price,
     venue,
-    organizer,
+    organizer: request.auth.userId,
     categories,
   });
 
   const populatedEvent = await Event.findById(event._id)
     .select('-__v')
-    .populate('venue', 'name city address capacity')
+    .populate(
+      'venue',
+      'name city address capacity',
+    )
     .populate('organizer', 'name email');
 
   response.status(201).json({
@@ -157,14 +94,7 @@ const createEvent = async (request, response) => {
   });
 };
 
-
-
-
-
-
-
 const getEvents = async (request, response) => {
-
   const {
     q,
     city,
@@ -177,29 +107,39 @@ const getEvents = async (request, response) => {
   const size = Number(sizeQuery);
 
   if (!Number.isInteger(page) || page < 1) {
-    const error = new Error('Page must be a positive integer');
+    const error = new Error(
+      'Page must be a positive integer',
+    );
+
     error.statusCode = 400;
     throw error;
   }
 
-  if (!Number.isInteger(size) || size < 1 || size > 50) {
+  if (
+    !Number.isInteger(size) ||
+    size < 1 ||
+    size > 50
+  ) {
     const error = new Error(
       'Size must be an integer between 1 and 50',
     );
+
     error.statusCode = 400;
     throw error;
   }
 
   const eventFilter = {};
 
-  if (q?.trim()) {
+  if (request.query.q?.trim()) {
     eventFilter.$text = {
-      $search: q.trim(),
+      $search: request.query.q.trim(),
     };
   }
 
   if (category?.trim()) {
-    eventFilter.categories = category.trim().toLowerCase();
+    eventFilter.categories = category
+      .trim()
+      .toLowerCase();
   }
 
   if (city?.trim()) {
@@ -217,11 +157,15 @@ const getEvents = async (request, response) => {
   const [events, total] = await Promise.all([
     Event.find(eventFilter)
       .select('-__v')
-      .populate('venue', 'name city address capacity')
+      .populate(
+        'venue',
+        'name city address capacity',
+      )
       .populate('organizer', 'name email')
       .sort({ startsAt: 1 })
       .skip(skip)
       .limit(size),
+
     Event.countDocuments(eventFilter),
   ]);
 
@@ -236,15 +180,6 @@ const getEvents = async (request, response) => {
   });
 };
 
-
-
-
-
-
-
-
-
-
 const getEventById = async (request, response) => {
   const { id } = request.params;
 
@@ -256,7 +191,10 @@ const getEventById = async (request, response) => {
 
   const event = await Event.findById(id)
     .select('-__v')
-    .populate('venue', 'name city address capacity')
+    .populate(
+      'venue',
+      'name city address capacity',
+    )
     .populate('organizer', 'name email');
 
   if (!event) {
@@ -270,8 +208,10 @@ const getEventById = async (request, response) => {
   });
 };
 
-
-
-
-
-export { deleteEvent, updateEvent, createEvent, getEvents, getEventById };
+export {
+  createEvent,
+  deleteEvent,
+  getEventById,
+  getEvents,
+  updateEvent,
+};

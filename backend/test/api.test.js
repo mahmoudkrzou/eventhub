@@ -9,6 +9,7 @@ import Registration from '../src/models/Registration.js';
 import User from '../src/models/User.js';
 import Venue from '../src/models/Venue.js';
 import { hashPassword } from '../src/utils/password.js';
+import { createAccessToken } from '../src/utils/token.js';
 
 const testDatabaseUri = process.env.MONGODB_TEST_URI;
 
@@ -20,6 +21,12 @@ if (
     'MONGODB_TEST_URI must point to the eventhub_test database',
   );
 }
+
+const getAuthorizationHeader = (user) => {
+  const accessToken = createAccessToken(user._id);
+
+  return `Bearer ${accessToken}`;
+};
 
 const createFixture = async () => {
 
@@ -110,15 +117,25 @@ describe('General API behavior', () => {
   });
 
   it('rejects invalid event creation data', async () => {
+    const { users } = await createFixture();
+
     const response = await request(app)
       .post('/api/events')
+      .set(
+        'Authorization',
+        getAuthorizationHeader(users[0]),
+      )
       .send({
         title: '',
         price: -1,
       })
       .expect(400);
 
-    assert.equal(response.body.message, 'Validation failed');
+    assert.equal(
+      response.body.message,
+      'Validation failed',
+    );
+
     assert.ok(response.body.errors.length > 0);
   });
 });
@@ -169,6 +186,84 @@ describe('Authentication', () => {
   });
 });
 
+describe('Authorization', () => {
+  it('rejects a protected request without a token', async () => {
+    const { event } = await createFixture();
+
+    const response = await request(app)
+      .delete(`/api/events/${event._id}`)
+      .expect(401);
+
+    assert.equal(
+      response.body.message,
+      'Authentication is required',
+    );
+  });
+
+  it('rejects an invalid access token', async () => {
+    const { event } = await createFixture();
+
+    const response = await request(app)
+      .delete(`/api/events/${event._id}`)
+      .set(
+        'Authorization',
+        'Bearer invalid-token',
+      )
+      .expect(401);
+
+    assert.equal(
+      response.body.message,
+      'Invalid or expired access token',
+    );
+  });
+
+  it('prevents another user from deleting an event', async () => {
+    const { event, users } = await createFixture();
+
+    const response = await request(app)
+      .delete(`/api/events/${event._id}`)
+      .set(
+        'Authorization',
+        getAuthorizationHeader(users[1]),
+      )
+      .expect(403);
+
+    assert.equal(
+      response.body.message,
+      'Only the event organizer can perform this action',
+    );
+
+    assert.ok(await Event.exists({ _id: event._id }));
+  });
+
+  it('uses the authenticated user as the organizer', async () => {
+    const { users, venue } = await createFixture();
+
+    const response = await request(app)
+      .post('/api/events')
+      .set(
+        'Authorization',
+        getAuthorizationHeader(users[1]),
+      )
+      .send({
+        title: 'Authenticated Event',
+        description:
+          'An event created by an authenticated user.',
+        startsAt: new Date(
+          Date.now() + 172_800_000,
+        ).toISOString(),
+        price: 5,
+        venue: venue._id.toString(),
+        categories: ['authentication'],
+      })
+      .expect(201);
+
+    assert.equal(
+      response.body.data.organizer._id,
+      users[1]._id.toString(),
+    );
+  });
+});
 
 describe('Event registration', () => {
   it('creates a registration and rejects a duplicate', async () => {
@@ -176,16 +271,22 @@ describe('Event registration', () => {
 
     await request(app)
       .post(`/api/events/${event._id}/register`)
+      .set(
+        'Authorization',
+        getAuthorizationHeader(users[1]),
+      )
       .send({
-        user: users[1]._id.toString(),
         ticketCount: 1,
       })
       .expect(201);
 
     const duplicateResponse = await request(app)
       .post(`/api/events/${event._id}/register`)
+      .set(
+        'Authorization',
+        getAuthorizationHeader(users[1]),
+      )
       .send({
-        user: users[1]._id.toString(),
         ticketCount: 1,
       })
       .expect(409);
@@ -206,16 +307,22 @@ describe('Event registration', () => {
 
     await request(app)
       .post(`/api/events/${event._id}/register`)
+      .set(
+        'Authorization',
+        getAuthorizationHeader(users[0]),
+      )
       .send({
-        user: users[0]._id.toString(),
         ticketCount: 2,
       })
       .expect(201);
 
     const response = await request(app)
       .post(`/api/events/${event._id}/register`)
+      .set(
+        'Authorization',
+        getAuthorizationHeader(users[1]),
+      )
       .send({
-        user: users[1]._id.toString(),
         ticketCount: 2,
       })
       .expect(409);
@@ -237,6 +344,10 @@ describe('Event registration', () => {
 
     await request(app)
       .delete(`/api/events/${event._id}`)
+      .set(
+        'Authorization',
+        getAuthorizationHeader(users[0]),
+      )
       .expect(200);
 
     assert.equal(

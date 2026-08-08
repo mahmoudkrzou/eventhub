@@ -1,13 +1,11 @@
 import mongoose from 'mongoose';
 import Event from '../models/Event.js';
 import Registration from '../models/Registration.js';
-import User from '../models/User.js';
 
-
-
-
-
-const getEventAttendees = async (request, response) => {
+const getEventAttendees = async (
+  request,
+  response,
+) => {
   const { id: eventId } = request.params;
 
   if (!mongoose.isValidObjectId(eventId)) {
@@ -38,17 +36,13 @@ const getEventAttendees = async (request, response) => {
   });
 };
 
-
-
-
-
-
-const registerForEvent = async (request, response) => {
+const registerForEvent = async (
+  request,
+  response,
+) => {
   const { id: eventId } = request.params;
-  const {
-    user: userId,
-    ticketCount,
-  } = request.body;
+  const { ticketCount } = request.body;
+  const userId = request.auth.userId;
 
   if (!mongoose.isValidObjectId(eventId)) {
     const error = new Error('Invalid event ID');
@@ -68,49 +62,45 @@ const registerForEvent = async (request, response) => {
   }
 
   if (!event.venue) {
-    const error = new Error('Event venue not found');
+    const error = new Error(
+      'Event venue not found',
+    );
+
     error.statusCode = 404;
     throw error;
   }
 
-  const userExists = await User.exists({
-    _id: userId,
-  });
-
-  if (!userExists) {
-    const error = new Error('User not found');
-    error.statusCode = 404;
-    throw error;
-  }
-
-  const duplicateRegistration = await Registration.exists({
-    user: userId,
-    event: eventId,
-  });
+  const duplicateRegistration =
+    await Registration.exists({
+      user: userId,
+      event: eventId,
+    });
 
   if (duplicateRegistration) {
     const error = new Error(
       'User is already registered for this event',
     );
+
     error.statusCode = 409;
     throw error;
   }
 
-  const [registrationTotals] = await Registration.aggregate([
-    {
-      $match: {
-        event: event._id,
-      },
-    },
-    {
-      $group: {
-        _id: null,
-        totalTickets: {
-          $sum: '$ticketCount',
+  const [registrationTotals] =
+    await Registration.aggregate([
+      {
+        $match: {
+          event: event._id,
         },
       },
-    },
-  ]);
+      {
+        $group: {
+          _id: null,
+          totalTickets: {
+            $sum: '$ticketCount',
+          },
+        },
+      },
+    ]);
 
   const registeredTickets =
     registrationTotals?.totalTickets ?? 0;
@@ -120,8 +110,12 @@ const registerForEvent = async (request, response) => {
 
   if (ticketCount > availableTickets) {
     const error = new Error(
-      `Only ${Math.max(availableTickets, 0)} tickets are available`,
+      `Only ${Math.max(
+        availableTickets,
+        0,
+      )} tickets are available`,
     );
+
     error.statusCode = 409;
     throw error;
   }
@@ -156,9 +150,5 @@ const registerForEvent = async (request, response) => {
     data: populatedRegistration,
   });
 };
-
-
-
-
 
 export { getEventAttendees, registerForEvent };

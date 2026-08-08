@@ -1,8 +1,5 @@
-import { objectId } from './commonValidation.js';
 import { z } from 'zod';
-
-
-
+import { objectId } from './commonValidation.js';
 
 const createEventSchema = z
   .object({
@@ -25,7 +22,8 @@ const createEventSchema = z
       .string()
       .datetime({
         offset: true,
-        message: 'startsAt must be a valid ISO date and time',
+        message:
+          'startsAt must be a valid ISO date and time',
       })
       .transform((value) => new Date(value)),
 
@@ -35,14 +33,15 @@ const createEventSchema = z
 
     venue: objectId('Venue'),
 
-    organizer: objectId('Organizer'),
-
     categories: z
       .array(
         z
           .string()
           .trim()
-          .min(1, 'Categories cannot contain empty values'),
+          .min(
+            1,
+            'Categories cannot contain empty values',
+          ),
       )
       .min(1, 'At least one category is required')
       .transform((categories) => [
