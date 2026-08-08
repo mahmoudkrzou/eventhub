@@ -5,6 +5,7 @@ import userRoutes from './routes/userRoutes.js';
 import venueRoutes from './routes/venueRoutes.js';
 import eventRoutes from './routes/eventRoutes.js';
 import statsRoutes from './routes/statsRoutes.js';
+import authRoutes from './routes/authRoutes.js';
 
 const app = express();
 
@@ -32,6 +33,7 @@ app.get('/api/health', (request, response) => {
   });
 });
 
+app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/venues', venueRoutes);
 app.use('/api/events', eventRoutes);

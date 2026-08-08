@@ -5,6 +5,7 @@ import Event from '../models/Event.js';
 import Registration from '../models/Registration.js';
 import User from '../models/User.js';
 import Venue from '../models/Venue.js';
+import { hashPassword } from '../utils/password.js';
 
 const daysFromNow = (days, hour) => {
   const date = new Date();
@@ -28,18 +29,33 @@ const seedDatabase = async () => {
 
     await clearDatabase();
 
+    const demoPassword = 'EventHub123!';
+
+    const [
+      ahmadPasswordHash,
+      linaPasswordHash,
+      omarPasswordHash,
+    ] = await Promise.all([
+      hashPassword(demoPassword),
+      hashPassword(demoPassword),
+      hashPassword(demoPassword),
+    ]);
+
     const users = await User.create([
       {
         name: 'Ahmad Khalil',
         email: 'ahmad@example.com',
+        passwordHash: ahmadPasswordHash,
       },
       {
         name: 'Lina Haddad',
         email: 'lina@example.com',
+        passwordHash: linaPasswordHash,
       },
       {
         name: 'Omar Nasser',
         email: 'omar@example.com',
+        passwordHash: omarPasswordHash,
       },
     ]);
 

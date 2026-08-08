@@ -8,6 +8,7 @@ import Event from '../src/models/Event.js';
 import Registration from '../src/models/Registration.js';
 import User from '../src/models/User.js';
 import Venue from '../src/models/Venue.js';
+import { hashPassword } from '../src/utils/password.js';
 
 const testDatabaseUri = process.env.MONGODB_TEST_URI;
 
@@ -21,14 +22,20 @@ if (
 }
 
 const createFixture = async () => {
+
+  const password = 'TestPassword123!';
+  const passwordHash = await hashPassword(password);
+
   const users = await User.create([
     {
       name: 'Test User One',
       email: 'test-one@example.com',
+      passwordHash,
     },
     {
       name: 'Test User Two',
       email: 'test-two@example.com',
+      passwordHash,
     },
   ]);
 
@@ -50,6 +57,7 @@ const createFixture = async () => {
   });
 
   return {
+    password,
     event,
     users,
     venue,
@@ -114,6 +122,53 @@ describe('General API behavior', () => {
     assert.ok(response.body.errors.length > 0);
   });
 });
+
+describe('Authentication', () => {
+  it('logs in with valid credentials', async () => {
+    const { password, users } = await createFixture();
+
+    const response = await request(app)
+      .post('/api/auth/login')
+      .send({
+        email: users[0].email,
+        password,
+      })
+      .expect(200);
+
+    assert.equal(response.body.data.tokenType, 'Bearer');
+    assert.equal(
+      response.body.data.user._id,
+      users[0]._id.toString(),
+    );
+    assert.equal(
+      response.body.data.user.email,
+      users[0].email,
+    );
+    assert.ok(response.body.data.accessToken);
+    assert.equal(
+      response.body.data.user.passwordHash,
+      undefined,
+    );
+  });
+
+  it('rejects invalid credentials', async () => {
+    const { users } = await createFixture();
+
+    const response = await request(app)
+      .post('/api/auth/login')
+      .send({
+        email: users[0].email,
+        password: 'WrongPassword123!',
+      })
+      .expect(401);
+
+    assert.equal(
+      response.body.message,
+      'Invalid email or password',
+    );
+  });
+});
+
 
 describe('Event registration', () => {
   it('creates a registration and rejects a duplicate', async () => {
