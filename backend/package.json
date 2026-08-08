@@ -6,7 +6,8 @@
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
     "seed": "node src/scripts/seed.js",
-    "test": "node --test"
+    "test": "ELASTICSEARCH_ENABLED=false node --test",
+    "search:reindex": "node src/scripts/reindexEvents.js"
   },
   "keywords": [],
   "author": "Mahmoud Karzou",
@@ -14,6 +15,7 @@
   "description": "REST API for the EventHub application",
   "type": "module",
   "dependencies": {
+    "@elastic/elasticsearch": "^9.5.0",
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
