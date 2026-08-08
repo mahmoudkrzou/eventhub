@@ -12,9 +12,13 @@ features:
 5. Build the three required Vue pages.
 6. Document a reproducible local setup.
 
-Elasticsearch and JWT authentication were optional, so I left them out to focus
-on correctness, validation, error handling, testing, and usability in the core
-application.
+I completed the required application first and preserved it with a Git tag
+before implementing JWT authentication as an optional extension. This kept the
+stable required scope recoverable while authentication was developed and
+tested independently.
+
+Elasticsearch remains separate from the current search implementation and will
+be evaluated as another isolated optional extension.
 
 ## Relationship Modeling
 
@@ -62,13 +66,43 @@ unknown routes.
 Mongoose schema validation remains in place as a second layer of protection
 when documents are written to MongoDB.
 
+## Authentication and Authorization
+
+Seeded passwords are hashed using bcryptjs. The User schema stores only
+`passwordHash`, and that field is excluded from normal queries by default.
+
+A successful login returns a signed JWT containing the user ID in the standard
+`sub` claim. Tokens also include an issuer, audience, and expiration. Protected
+requests send the token through the `Authorization: Bearer <token>` header.
+
+Authentication middleware verifies the token and loads the corresponding user
+from MongoDB. The API derives registration ownership and event organization
+from this verified identity instead of trusting user or organizer IDs supplied
+by the browser.
+
+Event creation and registration require authentication. Event updates and
+deletion additionally verify that the authenticated user is the event
+organizer. Missing or invalid authentication returns `401`, while an
+authenticated non-owner receives `403`.
+
+The Vue application stores the JWT in `sessionStorage`, restores the user
+through `/api/auth/me` after a refresh, and removes the session on logout.
+`sessionStorage` was chosen for this take-home application so the token is
+removed when the browser session closes. For a production browser application,
+I would consider short-lived access tokens with refresh-token rotation in
+secure, `HttpOnly`, `SameSite` cookies.
+
 ## Registration and Capacity
 
 A registration is rejected when:
 
-- The user or event does not exist.
+- The request is not authenticated.
+- The event does not exist.
 - The user already has a registration for the event.
 - The requested ticket count would exceed the venue capacity.
+
+The registration body contains only `ticketCount`; the user identity comes from
+the verified JWT.
 
 Capacity is calculated from the sum of registered ticket counts rather than the
 number of registration documents.
@@ -101,10 +135,13 @@ API communication is kept in small service modules rather than directly inside
 Vue templates. Views manage page-specific loading, error, empty, and success
 states.
 
-The selected user is loaded in the root component and shared with descendant
-views using Vue's `provide` and `inject`. This avoids adding a global state
-library for one small piece of shared state. The selected user ID is stored in
-`localStorage` so it survives a browser refresh.
+Authentication state is maintained in a small shared Vue module rather than a
+global state library. The root component provides the authenticated user to
+descendant views, while the API helper automatically adds the stored Bearer
+token to requests.
+
+The router redirects unauthenticated users from protected pages to the login
+page and returns them to their original destination after successful login.
 
 After creating an event, the frontend redirects to its detail page. After a
 registration succeeds, the attendee data is reloaded so capacity and attendee
@@ -120,6 +157,11 @@ Backend integration tests cover:
 - Duplicate-registration rejection.
 - Venue-capacity enforcement.
 - Deleting registrations when an event is deleted.
+- Valid and invalid login attempts.
+- Authenticated-user retrieval.
+- Missing and invalid access tokens.
+- Organizer ownership authorization.
+- Assigning event ownership from the verified JWT.
 
 Tests use a dedicated `eventhub_test` database and clear their own data. They do
 not modify the development database.
@@ -134,12 +176,12 @@ Given more time, I would add:
 
 - MongoDB transactions or an atomic capacity-reservation design to prevent
   concurrent requests from exceeding venue capacity.
+- Refresh-token rotation using secure, `HttpOnly`, `SameSite` cookies.
+- Rate limiting for login and other sensitive endpoints.
 - More integration tests for event updates, search combinations, pagination,
   attendees, and the top-venues aggregation.
 - Frontend component and end-to-end tests.
 - Edit and delete controls in the frontend.
 - URL-synchronized search and pagination state.
-- Authentication and authorization for organizer-only event management.
 - Production deployment configuration, structured logging, and monitoring.
-- Elasticsearch only if the search requirements grow beyond MongoDB text
-  search.
+- Elasticsearch if the search requirements grow beyond MongoDB text search.

@@ -4,8 +4,8 @@ EventHub is a full-stack events application built for the Scigeniq
 Full-Stack Developer take-home task.
 
 Users can browse and search events, filter them by city or category, view event
-details and attendees, select a seeded user, register for available tickets,
-and create new events.
+details and attendees, authenticate using seeded accounts, register for
+available tickets, and create new events.
 
 ## Technology Stack
 
@@ -16,6 +16,8 @@ and create new events.
 - MongoDB
 - Mongoose
 - Zod
+- JSON Web Tokens
+- bcryptjs
 - Supertest
 - Node.js test runner
 
@@ -43,7 +45,10 @@ and create new events.
 - Event creation and validation
 - Event update and deletion API endpoints
 - Deletion of registrations when an event is deleted
-- User selection through a “Logged in as” dropdown
+- JWT login and authenticated-session restoration
+- Secure password hashing with bcryptjs
+- Bearer-token authentication for protected endpoints
+- Organizer-only event updates and deletion
 - Event registration with configurable ticket count
 - Duplicate-registration prevention
 - Venue-capacity enforcement
@@ -52,8 +57,8 @@ and create new events.
 - Consistent JSON API errors
 - Backend integration tests
 
-Elasticsearch and JWT authentication were optional parts of the task and were
-not implemented. MongoDB text search is used for the required event search.
+JWT authentication was implemented as an optional extension. Elasticsearch is
+not currently implemented; MongoDB text search is used for event search.
 
 ## Prerequisites
 
@@ -103,6 +108,15 @@ Create the backend environment file:
 ```bash
 cp backend/.env.example backend/.env
 ```
+
+Generate a random JWT secret:
+
+```bash
+openssl rand -hex 32
+```
+
+Copy the generated value into `backend/.env` as `JWT_SECRET`. Do not use the
+placeholder secret outside local development.
 
 Install the backend dependencies:
 
@@ -157,38 +171,43 @@ http://localhost:5173
 
 ## Seeded Users
 
-The seed script creates these users:
+The seed script creates these development accounts:
 
-- Ahmad Khalil
-- Lina Haddad
-- Omar Nasser
+| Name | Email | Password |
+|---|---|---|
+| Ahmad Khalil | `ahmad@example.com` | `EventHub123!` |
+| Lina Haddad | `lina@example.com` | `EventHub123!` |
+| Omar Nasser | `omar@example.com` | `EventHub123!` |
 
-Use the “Logged in as” selector in the page header to choose the user used for
-event registration.
+These credentials are development seed data only. Passwords are stored in
+MongoDB as bcrypt hashes, not as plain text.
 
-Running the seed script again resets the application database to its initial
-data:
-
-```bash
-cd backend
-npm run seed
-```
+Use the login page to authenticate as one of these users. The authenticated
+user becomes the organizer of events they create and the owner of registrations
+they submit.
 
 ## API Endpoints
 
 | Method | Endpoint | Description |
 |---|---|---|
+| POST | `/api/auth/login` | Authenticate and receive a JWT |
+| GET | `/api/auth/me` | Retrieve the authenticated user |
 | GET | `/api/health` | Check API health |
 | GET | `/api/events` | List, search, filter, and paginate events |
 | GET | `/api/events/:id` | Retrieve one event |
-| POST | `/api/events` | Create an event |
-| PUT | `/api/events/:id` | Update an event |
-| DELETE | `/api/events/:id` | Delete an event and its registrations |
-| POST | `/api/events/:id/register` | Register a user for an event |
+| POST | `/api/events` | Create an event as the authenticated organizer |
+| PUT | `/api/events/:id` | Update an event as its organizer |
+| DELETE | `/api/events/:id` | Delete an owned event and its registrations |
+| POST | `/api/events/:id/register` | Register the authenticated user |
 | GET | `/api/events/:id/attendees` | List an event’s attendees |
 | GET | `/api/users` | List seeded users |
 | GET | `/api/venues` | List venues |
 | GET | `/api/stats/top-venues` | Rank venues by registrations |
+
+Event listing, details, attendees, venues, users, health, and statistics are
+public. Event creation, update, deletion, registration, and `/api/auth/me`
+require an `Authorization: Bearer <token>` header. Event updates and deletion
+also require the authenticated user to own the event.
 
 ### Event list parameters
 
