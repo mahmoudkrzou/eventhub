@@ -1,69 +1,87 @@
 <script setup>
-import { computed, onMounted, provide, ref, watch } from 'vue'
-import { RouterLink, RouterView } from 'vue-router'
-import UserSelector from './components/UserSelector.vue'
-import { getUsers } from './services/userService'
+import { onMounted, provide, ref } from 'vue'
+import { RouterLink, RouterView, useRouter } from 'vue-router'
+import { useAuthSession } from './auth/authSession'
+import { logout, restoreAuthSession } from './services/authService'
 
-const users = ref([])
-const selectedUserId = ref(localStorage.getItem('eventhub-user-id') || '')
-const usersLoading = ref(true)
-const usersError = ref('')
+const router = useRouter()
 
-const currentUser = computed(() => {
-  return users.value.find((user) => user._id === selectedUserId.value) || null
-})
+const { accessToken, currentUser, isAuthenticated } = useAuthSession()
+
+const authInitializing = ref(Boolean(accessToken.value))
+const authError = ref('')
 
 provide('currentUser', currentUser)
+provide('isAuthenticated', isAuthenticated)
 
 onMounted(async () => {
+  if (!accessToken.value) {
+    authInitializing.value = false
+    return
+  }
+
   try {
-    users.value = await getUsers()
+    await restoreAuthSession()
+  } catch {
+    authError.value = 'Your session expired. Please log in again.'
 
-    const selectedUserExists = users.value.some((user) => {
-      return user._id === selectedUserId.value
-    })
-
-    if (!selectedUserExists) {
-      selectedUserId.value = users.value[0]?._id || ''
+    if (router.currentRoute.value.meta.requiresAuth) {
+      await router.replace({
+        name: 'login',
+        query: {
+          redirect: router.currentRoute.value.fullPath,
+        },
+      })
     }
-  } catch (error) {
-    usersError.value = error.message
   } finally {
-    usersLoading.value = false
+    authInitializing.value = false
   }
 })
 
-watch(selectedUserId, (userId) => {
-  if (userId) {
-    localStorage.setItem('eventhub-user-id', userId)
-  } else {
-    localStorage.removeItem('eventhub-user-id')
-  }
-})
+async function handleLogout() {
+  logout()
+  authError.value = ''
+
+  await router.push({
+    name: 'events',
+  })
+}
 </script>
 
 <template>
   <header class="site-header">
     <nav class="navigation">
-      <RouterLink class="brand" to="/events">EventHub</RouterLink>
+      <RouterLink class="brand" to="/events"> EventHub </RouterLink>
 
       <div class="navigation-links">
         <RouterLink to="/events">Events</RouterLink>
-        <RouterLink to="/events/new">Create event</RouterLink>
+
+        <RouterLink v-if="isAuthenticated" to="/events/new"> Create event </RouterLink>
       </div>
 
-      <UserSelector
-        v-model:selected-user-id="selectedUserId"
-        :users="users"
-        :loading="usersLoading"
-      />
+      <div v-if="authInitializing" class="auth-status">Checking session…</div>
+
+      <div v-else-if="currentUser" class="authenticated-user">
+        <span>
+          Signed in as
+          <strong>{{ currentUser.name }}</strong>
+        </span>
+
+        <button type="button" @click="handleLogout">Log out</button>
+      </div>
+
+      <RouterLink v-else class="login-link" to="/login"> Log in </RouterLink>
     </nav>
 
-    <p v-if="usersError" class="user-error">Could not load users: {{ usersError }}</p>
+    <p v-if="authError" class="auth-error">
+      {{ authError }}
+    </p>
   </header>
 
   <main class="page-container">
-    <RouterView />
+    <p v-if="authInitializing" class="loading-message">Restoring your session…</p>
+
+    <RouterView v-else />
   </main>
 </template>
 
@@ -96,14 +114,39 @@ watch(selectedUserId, (userId) => {
   margin-right: auto;
 }
 
-.navigation-links a {
+.navigation-links a,
+.login-link {
   color: #475569;
   font-weight: 600;
   text-decoration: none;
 }
 
-.navigation-links a.router-link-active {
+.navigation-links a.router-link-active,
+.login-link.router-link-active {
   color: #2563eb;
+}
+
+.authenticated-user {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.authenticated-user span,
+.auth-status {
+  color: #475569;
+  font-size: 0.875rem;
+}
+
+.authenticated-user button {
+  padding: 0.45rem 0.7rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 0.4rem;
+  background: white;
+  color: #334155;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .page-container {
@@ -112,11 +155,16 @@ watch(selectedUserId, (userId) => {
   padding: 2rem 1.25rem;
 }
 
-.user-error {
+.auth-error {
   max-width: 70rem;
   margin: 0 auto;
   padding: 0 1.25rem 0.75rem;
   color: #b91c1c;
+}
+
+.loading-message {
+  padding: 2rem;
+  text-align: center;
 }
 
 @media (max-width: 700px) {
@@ -128,6 +176,11 @@ watch(selectedUserId, (userId) => {
 
   .navigation-links {
     margin-right: 0;
+  }
+
+  .authenticated-user {
+    align-items: flex-start;
+    flex-direction: column;
   }
 }
 </style>

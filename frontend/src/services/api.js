@@ -1,3 +1,5 @@
+import { getStoredAccessToken } from '../auth/authSession'
+
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL
 
 if (!apiBaseUrl) {
@@ -5,7 +7,17 @@ if (!apiBaseUrl) {
 }
 
 export async function apiRequest(path, options = {}) {
-  const response = await fetch(`${apiBaseUrl}${path}`, options)
+  const headers = new Headers(options.headers)
+  const accessToken = getStoredAccessToken()
+
+  if (accessToken && !headers.has('Authorization')) {
+    headers.set('Authorization', `Bearer ${accessToken}`)
+  }
+
+  const response = await fetch(`${apiBaseUrl}${path}`, {
+    ...options,
+    headers,
+  })
 
   const responseBody = await response.json().catch(() => null)
 
