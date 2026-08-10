@@ -74,7 +74,7 @@ const updateEvent = async (request, response) => {
     .populate('organizer', 'name email');
 
     await synchronizeEventSearch(populatedEvent);
-
+  
     response.status(200).json({
       data: populatedEvent,
   });
@@ -227,9 +227,9 @@ const getEvents = async (request, response) => {
 
   const eventFilter = {};
 
-  if (request.query.q?.trim()) {
+  if (searchQuery) {
     eventFilter.$text = {
-      $search: request.query.q.trim(),
+      $search: searchQuery,
     };
   }
 

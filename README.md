@@ -37,6 +37,15 @@ available tickets, and create new events.
 - Docker Compose for MongoDB and Elasticsearch
 - Node.js 24, specified by `.nvmrc`
 
+### Environment Note
+
+MongoDB 8.3 encountered a Docker compatibility issue on my Ubuntu development machine with Linux kernel 7.0 (6.19+ kernels). The issue was identified through
+the MongoDB container logs and resolved by using kernel 6.17.
+
+This is an environment-specific MongoDB/kernel compatibility issue and is not
+related to the application code. Docker Desktop on Windows and compatible Linux
+kernels should not be affected.
+
 ## Implemented Features
 
 - Seeded users, venues, events, and registrations
@@ -66,6 +75,7 @@ JWT authentication and Elasticsearch search were implemented as optional
 extensions. MongoDB remains the source of truth, while Elasticsearch provides
 relevance-ranked event search. The API automatically falls back to MongoDB text
 search if Elasticsearch is disabled or unavailable.
+
 
 ## Prerequisites
 
