@@ -79,13 +79,65 @@ search if Elasticsearch is disabled or unavailable.
 
 ## Prerequisites
 
-Install the following tools:
+Before installing EventHub, make sure the following tools are available on your machine:
 
 - Git
 - Docker with Docker Compose
-- NVM
+- NVM (Node Version Manager)
+- Node.js 24
 
-Node.js 24 is used by this project and is specified in the included `.nvmrc` file.
+If you already have these tools installed, you can skip to the Installation section, following are instructions to install them on Linux Ubuntu.
+
+1. Install Git
+
+Git is required to clone the repository.
+
+```bash
+sudo apt update
+sudo apt install git
+```
+
+Verify:
+
+```bash
+git --version
+```
+
+2. Install Docker and Docker Compose
+
+Docker is used to run MongoDB and Elasticsearch.
+
+Follow Docker's official installation instructions:
+
+```bash
+https://docs.docker.com/engine/install/ubuntu/
+```
+
+After installation, verify:
+
+```bash
+docker --version
+docker compose version
+```
+
+3. Install NVM and Node.js 24
+
+EventHub uses Node.js 24.
+
+Install NVM by following the official NVM installation instructions:
+
+```bash
+https://github.com/nvm-sh/nvm#installing-and-updating
+```
+
+After installing NVM, close and reopen your terminal, then verify:
+
+```bash
+nvm --version
+```
+
+You do not need to manually install Node.js yet. After cloning the repository, the project's .nvmrc file will be used to install the correct Node.js version.
+
 
 ## Installation
 
