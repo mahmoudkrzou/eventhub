@@ -84,7 +84,17 @@ Install the following tools:
 - Git
 - Docker with Docker Compose
 - NVM
-- Node.js 24
+
+Node.js 24 is used by this project and is specified in the included `.nvmrc` file.
+
+## Installation
+
+Clone the public repository and enter it:
+
+```bash
+git clone https://github.com/mahmoudkrzou/eventhub.git
+cd eventhub
+```
 
 The project includes an `.nvmrc` file. From the repository root, run:
 
@@ -108,15 +118,6 @@ sudo sysctl -w vm.max_map_count=1048576
 
 This setting lasts until the next reboot. For a persistent Linux configuration,
 follow the Elasticsearch operating-system setup guidance for your environment.
-
-## Installation
-
-Clone the public repository and enter it:
-
-```bash
-git clone https://github.com/mahmoudkrzou/eventhub.git
-cd eventhub
-```
 
 Start MongoDB and Elasticsearch:
 
